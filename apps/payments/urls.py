@@ -19,6 +19,7 @@ from .views import (
     admin_payment_analytics,
     admin_dashboard,
     webhook_handler,
+    razorpay_webhook,
     cancel_payment,
     payment_receipt
 )
@@ -48,6 +49,7 @@ urlpatterns = [
     
     # Webhooks
     path('webhooks/', PaymentWebhookCreateView.as_view(), name='webhook-create'),
+    path('webhooks/razorpay/', razorpay_webhook, name='razorpay-webhook'),
     path('webhooks/<str:gateway_type>/', webhook_handler, name='webhook-handler'),
     
     # Analytics

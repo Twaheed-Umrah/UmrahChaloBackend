@@ -275,11 +275,8 @@ SESSION_CACHE_ALIAS = 'default'
 
 # Payment Gateway Configuration
 RAZORPAY_KEY_ID = 'rzp_live_SbhF1RJDJyDNdv'
-RAZORPAY_KEY_SECRET = '7Ox6LW8kzLycPbStojMiROWB'
-
-# Optional: Webhook secret for signature validation
-# You can get this from Razorpay dashboard when setting up webhooks
-RAZORPAY_WEBHOOK_SECRET = 'Umrahchalo@786'  # Replace with actual secret
+RAZORPAY_KEY_SECRET = 'StJ9P2Of20G6CQrf1MADGYNc'
+RAZORPAY_WEBHOOK_SECRET = ''
 
 # PayPal Configuration
 PAYPAL_CLIENT_ID = 'Aeqce1G4xHbAOU7qW10eDPfTjEp3PGttTnUUgOlI849VzuH-8Hvz0HHJWmK-TbisCw6Y_dU-_Byi2ocJ'

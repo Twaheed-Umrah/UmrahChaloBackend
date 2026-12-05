@@ -20,10 +20,12 @@ class PaymentGatewayManager:
         self.gateway_config = payment_method.gateway_config
         
         if payment_method.type == 'razorpay':
+            if not settings.RAZORPAY_KEY_ID or not settings.RAZORPAY_KEY_SECRET:
+                raise ValueError('Razorpay API credentials are not configured.')
             self.client = razorpay.Client(
                 auth=(
-                    settings.RAZORPAY_KEY_ID or 'rzp_live_SbhF1RJDJyDNdv',
-                    settings.RAZORPAY_KEY_SECRET or '7Ox6LW8kzLycPbStojMiROWB'
+                    settings.RAZORPAY_KEY_ID,
+                    settings.RAZORPAY_KEY_SECRET,
                 )
             )
     
@@ -87,15 +89,20 @@ class PaymentGatewayManager:
         """Verify Razorpay payment signature"""
         try:
             # Verify signature
+            if not payment_id or not order_id or not signature:
+                return {'success': False, 'error': 'Missing payment verification details'}
+
             generated_signature = hmac.new(
-                settings.RAZORPAY_KEY_SECRET.encode() or b'7Ox6LW8kzLycPbStojMiROWB',
+                settings.RAZORPAY_KEY_SECRET.encode(),
                 f'{order_id}|{payment_id}'.encode(),
                 hashlib.sha256
             ).hexdigest()
             
-            if generated_signature == signature:
+            if hmac.compare_digest(generated_signature, signature):
                 # Fetch payment details from Razorpay
                 payment_details = self.client.payment.fetch(payment_id)
+                if payment_details.get('order_id') != order_id:
+                    return {'success': False, 'error': 'Payment does not belong to this order'}
                 
                 return {
                     'success': True,

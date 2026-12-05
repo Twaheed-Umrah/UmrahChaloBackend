@@ -32,7 +32,7 @@ from apps.subscriptions.models import (
     SubscriptionFeature,
     SubscriptionAlert
 )
-from .utils import PaymentGatewayManager
+from .utils import PaymentGatewayManager, RazorpaySignatureValidator
 import logging
 from apps.notifications.services import NotificationService
 from apps.subscriptions.services import CreditService
@@ -112,9 +112,9 @@ class PaymentCreateView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
         payment = serializer.save()
         
-        # Initialize payment with gateway
-        gateway_manager = PaymentGatewayManager(payment.payment_method)
         try:
+            # Initialize payment with gateway
+            gateway_manager = PaymentGatewayManager(payment.payment_method)
             gateway_order = gateway_manager.create_order(payment)
             payment.gateway_order_id = gateway_order.get('id')
             payment.save()
@@ -126,7 +126,7 @@ class PaymentCreateView(generics.CreateAPIView):
             response_data['gateway_order'] = gateway_order
             
             if gateway_type == 'razorpay':
-                response_data['razorpay_key'] = settings.PAYMENT_GATEWAY_SETTINGS.get('RAZORPAY', {}).get('KEY_ID')
+                response_data['razorpay_key'] = settings.RAZORPAY_KEY_ID
             elif gateway_type == 'paypal':
                 response_data['paypal_client_id'] = settings.PAYMENT_GATEWAY_SETTINGS.get('PAYPAL', {}).get('CLIENT_ID')
                 
@@ -247,6 +247,15 @@ def verify_payment(request, payment_id):
         order_id = request.data.get('razorpay_order_id') or request.data.get('paypal_order_id')
         gateway_payment_id = request.data.get('razorpay_payment_id') or request.data.get('paypal_payment_id')
         signature = request.data.get('razorpay_signature')
+
+        if (
+            payment.payment_method.type == 'razorpay'
+            and order_id != payment.gateway_order_id
+        ):
+            return Response({
+                'success': False,
+                'message': 'Payment order does not match this payment.'
+            }, status=status.HTTP_400_BAD_REQUEST)
         
         verification_result = gateway_manager.verify_payment(
             payment_id=gateway_payment_id,
@@ -1173,15 +1182,18 @@ def razorpay_webhook(request):
             return HttpResponse(status=400)
         
         # Validate signature
-        webhook_secret = settings.RAZORPAY_WEBHOOK_SECRET if hasattr(settings, 'RAZORPAY_WEBHOOK_SECRET') else None
-        if webhook_secret:
-            payload_body = request.body.decode('utf-8')
-            is_valid = RazorpaySignatureValidator.validate_webhook_signature(
-                payload_body, webhook_signature, webhook_secret
-            )
-            if not is_valid:
-                logger.warning("Invalid Razorpay webhook signature")
-                return HttpResponse(status=400)
+        webhook_secret = settings.RAZORPAY_WEBHOOK_SECRET
+        if not webhook_secret:
+            logger.error("Razorpay webhook secret is not configured")
+            return HttpResponse(status=503)
+
+        payload_body = request.body.decode('utf-8')
+        is_valid = RazorpaySignatureValidator.validate_webhook_signature(
+            payload_body, webhook_signature, webhook_secret
+        )
+        if not is_valid:
+            logger.warning("Invalid Razorpay webhook signature")
+            return HttpResponse(status=400)
         
         # Parse webhook data
         webhook_data = json.loads(request.body)
